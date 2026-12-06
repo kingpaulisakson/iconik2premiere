@@ -231,6 +231,19 @@ def rate_xml(timebase, ntsc, indent):
             % (pad, pad, timebase, pad, "TRUE" if ntsc else "FALSE", pad))
 
 
+def marker_xml(markers, indent):
+    pad = " " * indent
+    lines = []
+    for mk in markers:
+        lines += [pad + "<marker>",
+                  pad + "  <name>%s</name>" % escape(mk["name"]),
+                  pad + "  <comment>%s</comment>" % escape(mk["comment"]),
+                  pad + "  <in>%d</in>" % mk["frame"],
+                  pad + "  <out>-1</out>",
+                  pad + "</marker>"]
+    return lines
+
+
 def build_xml(seq_name, media_path, info, markers, add_media):
     fps = info["fps"]
     timebase, ntsc = rate_tags(fps)
@@ -312,6 +325,39 @@ def build_xml(seq_name, media_path, info, markers, add_media):
     a("          <enabled>TRUE</enabled>")
     a("          <locked>FALSE</locked>")
     a("        </track>")
+
+    # ---- V2: disabled black color matte carrying the same markers as clip markers
+    a("        <track>")
+    a('          <generatoritem id="iconik-notes-matte">')
+    a("            <name>%s</name>" % escape(seq_name + " MARKERS"))
+    a("            <duration>%d</duration>" % frames)
+    a(rate_xml(timebase, ntsc, 12))
+    a("            <start>0</start>")
+    a("            <end>%d</end>" % frames)
+    a("            <in>0</in>")
+    a("            <out>%d</out>" % frames)
+    a("            <enabled>FALSE</enabled>")
+    a("            <anamorphic>FALSE</anamorphic>")
+    a("            <alphatype>none</alphatype>")
+    a("            <effect>")
+    a("              <name>Color</name>")
+    a("              <effectid>Color</effectid>")
+    a("              <effectcategory>Matte</effectcategory>")
+    a("              <effecttype>generator</effecttype>")
+    a("              <mediatype>video</mediatype>")
+    a("              <parameter>")
+    a("                <parameterid>fillcolor</parameterid>")
+    a("                <name>Color</name>")
+    a("                <value>")
+    a("                  <alpha>255</alpha><red>0</red><green>0</green><blue>0</blue>")
+    a("                </value>")
+    a("              </parameter>")
+    a("            </effect>")
+    out.extend(marker_xml(markers, 12))
+    a("          </generatoritem>")
+    a("          <enabled>TRUE</enabled>")
+    a("          <locked>FALSE</locked>")
+    a("        </track>")
     a("      </video>")
 
     # ---- audio
@@ -359,13 +405,7 @@ def build_xml(seq_name, media_path, info, markers, add_media):
     a("    </media>")
 
     # ---- markers (must come last inside <sequence> per the FCP7 schema)
-    for mk in markers:
-        a("    <marker>")
-        a("      <name>%s</name>" % escape(mk["name"]))
-        a("      <comment>%s</comment>" % escape(mk["comment"]))
-        a("      <in>%d</in>" % mk["frame"])
-        a("      <out>-1</out>")
-        a("    </marker>")
+    out.extend(marker_xml(markers, 4))
 
     a("  </sequence>")
     a("</xmeml>")
